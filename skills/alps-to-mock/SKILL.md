@@ -115,7 +115,7 @@ shown on another page of the same state:
 OK, if the lists above are intended
 ```
 
-`ALPS` counts the descriptors of the state and the fields of its unsafe and idempotent transitions. Read the lists; the tool cannot tell an intention from a mistake:
+`ALPS` counts the descriptors of the state and the fields of its unsafe and idempotent transitions. Read the lists; the tool cannot tell an intention from a mistake, and a forgotten element in a list still ends in `OK`. Report each listed item with its reason. An item without a reason is missing, so add it:
 
 | List | Ask |
 |------|-----|
