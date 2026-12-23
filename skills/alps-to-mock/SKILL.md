@@ -28,7 +28,7 @@ Ask: "What is the path to the ALPS profile?"
 Ask: "Choose the default CSS fidelity level. (All three CSS files are always generated; this selects the initial `<link>`.)"
 
 1. **Bare HTML** — Minimal padding and margins for basic readability
-2. **Wireframe** — Layout structure visible. X-box image placeholders, ALPS ID labels, no color or decoration
+2. **Wireframe** — Everything the page has with its ALPS id, most important first. No layout, no color
 3. **Production quality** — Realistic design with fonts, colors, hover states, and responsive layout
 
 **Q3: i18n label overrides**
@@ -74,20 +74,63 @@ Generate all HTML pages, CSS files (level1/2/3), and JSON API files according to
 - If the ALPS profile is specified as a URL: use `<link rel="profile" href="{URL}">` as-is
 - If the ALPS profile is specified as a file path: copy to `profile/alps.json` and use `<link rel="profile" href="../profile/alps.json">` (convert XML to JSON if needed)
 
-Also copy `mock-switch` utility from the skill directory to the output root:
+Copy `level2.css`, `mock-switch`, and `mock-check` from the skill directory; do not rewrite them. Then add the ids of the form fields to `level2.css` from the profile:
 
 ```bash
-cp /path/to/skills/alps-to-mock/mock-switch {output-dir}/
-chmod +x {output-dir}/mock-switch
+skill=/path/to/skills/alps-to-mock
+mkdir -p {output-dir}/css
+cp $skill/mock-switch $skill/mock-check {output-dir}/
+cp $skill/level2.css {output-dir}/css/
+jq -r '[.. | objects | select(.id and (.type // "semantic") == "semantic") | .id] | unique[]
+  | "label:has(> [class=\"\(.)\"])::after { content: \"\(.)\"; }"' alps.json >> {output-dir}/css/level2.css
 ```
+
+Run it again when the profile changes.
 
 ### Step 4: Self-Validation
 
 After generation:
-1. Verify all inter-page links resolve to existing files
-2. Verify all HTML files are valid (proper `<!DOCTYPE html>`, closed tags, required attributes)
-3. Verify all JSON files are valid JSON
-4. Report any broken links or issues
+1. Count what the pages show, and fix the pages until the last line is `OK`
+2. Verify all inter-page links resolve to existing files
+3. Verify all HTML files are valid (proper `<!DOCTYPE html>`, closed tags, required attributes)
+4. Verify all JSON files are valid JSON
+5. Report the count, and any broken links or issues
+
+```bash
+{output-dir}/mock-check alps.json {output-dir}/html/*.html
+```
+
+`mock-check` opens every page in Chrome at a desktop and a phone width and compares each state with the profile. A page with one item missing looks complete, so a screenshot does not replace the count.
+
+```text
+state                   ALPS    shown    field   hidden  missing
+LoanIndex                 15       14        0        1        0
+Loan                      18       13        0        5        0
+total                     33       27        0        6        0
+
+hidden: loanId
+shown on another page of the same state:
+  loan.html has no returnedOn doUndoReturn
+  loan-returned.html has no doReturnLoan
+OK, if the lists above are intended
+```
+
+`ALPS` counts the descriptors of the state and the fields of its unsafe and idempotent transitions. Read the lists; the tool cannot tell an intention from a mistake:
+
+| List | Ask |
+|------|-----|
+| `hidden` | Are these only identifiers? |
+| `only in a form field` | Is there really no place that shows the value? |
+| `shown on another page of the same state` | Is each absence right for that case (an empty list, a returned loan)? |
+
+| Failure | Fix |
+|---------|-----|
+| `MISSING` | Add the element, or remove the descriptor from the state in ALPS. Ask the user which is right |
+| `NOT SHOWN` | The CSS hides the element, or the element breaks a rule in "HTML Rules" |
+| `NO PAGE` | Make a page for the state |
+| `NO CSS` | A stylesheet does not load, so nothing it hides can be seen |
+| `TOO WIDE` | The page scrolls sideways at that width |
+| `MENU` | The menu copies the title of the transition. Use the title of the state it goes to |
 
 ## Mapping Rules
 
@@ -132,7 +175,7 @@ Fields within a state descriptor map to HTML elements based on their `def` (sche
 
 | ALPS type | HTML element | Details |
 |-----------|-------------|---------|
-| `safe` | `<a href="{target-state}.html" title="{doc}">` | Navigation link. ALPS `title` → link text, ALPS `doc` → HTML `title` attribute (tooltip). |
+| `safe` | `<a href="{target-state}.html" title="{doc}">` | Navigation link. ALPS `doc` → HTML `title` attribute (tooltip). For the text see "Words on the Page". |
 | `safe` with input fields | `<form method="get" action="{target-state}.html">` | Search/filter form with fields as `<input>`. |
 | `unsafe` | `<form method="get" action="{target-state}.html">` | Create/action form. Nested descriptors become form fields. |
 | `idempotent` | `<form method="get" action="{target-state}.html">` | Update/delete form. Nested descriptors become form fields. |
@@ -178,7 +221,7 @@ This achieves:
     <h2>Links</h2>
     <ul>
       <!-- Safe transitions as navigation links (corresponds to HAL _links) -->
-      <li><a href="{target}.html">{transition title}</a></li>
+      <li><a href="{target}.html" class="{transition id}">{title of the target state}</a></li>
     </ul>
   </nav>
   <footer>
@@ -187,6 +230,28 @@ This achieves:
 </body>
 </html>
 ```
+
+### HTML Rules
+
+- **Put the most important thing first.** ALPS says what a page has, not what matters most, so the order is a design decision of its own: what the user came to see or do goes on top, rare and destructive actions at the end. It is the reading order on a phone and for a screen reader too. Tell the user the order you chose
+- **Leave content empty in the wireframe** — `<span class="itemName"></span>`, with no space inside. It is drawn as a gray bar with its id. Two rows are enough to show a list
+- **Write the words that are already decided** — headings, field labels, buttons, and fixed values such as "Not returned"
+- **Put each field inside its label** — `<label>Item <input type="text" name="itemName" class="itemName"></label>`
+- **Put the class of a picture on its parent** — `<span class="photo"><img alt=""></span>`
+- **Use `hidden` only for identifiers**
+- **Do not draw anything that ALPS does not have.** If a page seems to need a photo or a search box, ask the user and change ALPS first
+
+### Words on the Page
+
+The `title` of a transition explains the operation to a reader of the profile ("See the weekly lessons"). A person on the page already knows where they are, so write the words for the place:
+
+| Place | Words | Example |
+|-------|-------|---------|
+| Menu | The `title` of the **state** the link goes to (`rt`) | `goTeacherWeek` → "Weekly lessons", not "See the weekly lessons" |
+| Link in the content | What the user does or gets next | `goLessonNote` → "Write the notebook", not "Open the page to write the notebook" |
+| Button | A short verb, without what the heading already says | "Log in" under "Guardian", not "Log in as a guardian" |
+
+If the title of a state does not work as a menu label, fix the title in ALPS.
 
 ### Fidelity-Specific CSS
 
@@ -225,70 +290,13 @@ input, textarea, select { padding: 0.25rem 0.5rem; }
 
 #### Level 2: Wireframe (`level2.css`)
 
-The information skeleton before visual design begins. Similar to a planning document layout.
+Information design, before visual design begins. Designers call this kind of page a [priority guide](https://alistapart.com/article/priority-guides-a-content-first-alternative-to-wireframes/): what is on the page, in order of importance, without layout. The CSS is the same for every project.
 
-```css
-/* level2.css — Wireframe */
+- One column and one text size. The order is the only emphasis
+- Every element shows its ALPS id, form fields and repeated rows included
+- Content that is not known yet is a gray bar. Links, buttons and forms are outlined. Pictures are X-boxes
 
-/* Base layout: grayscale, no decoration */
-* { font-family: system-ui, sans-serif !important; }
-body { max-width: 72rem; margin: 0 auto; padding: 2rem; color: #333; line-height: 1.5; }
-
-/* Show ALPS ID label on each element */
-[class]::before {
-  content: "." attr(class);
-  display: block;
-  font-size: 0.625rem;
-  font-family: monospace !important;
-  color: #999;
-  letter-spacing: 0;
-  margin-bottom: 0.125rem;
-}
-
-/* Images: X-box + gray background */
-img {
-  background: #eee;
-  background-image:
-    linear-gradient(to top right, transparent calc(50% - 1px), #ccc, transparent calc(50% + 1px)),
-    linear-gradient(to top left, transparent calc(50% - 1px), #ccc, transparent calc(50% + 1px));
-  min-height: 120px;
-  min-width: 120px;
-}
-
-/* Links and buttons: border only */
-a { color: #555; }
-button, [type="submit"] {
-  border: 1px solid #999;
-  background: white;
-  padding: 0.5rem 1.5rem;
-  color: #333;
-  cursor: pointer;
-}
-
-/* Form elements */
-input, textarea, select {
-  border: 1px solid #ccc;
-  padding: 0.375rem 0.5rem;
-  background: white;
-}
-
-/* Visualize block structure with borders */
-section, article, aside, form {
-  border: 1px dashed #ddd;
-  padding: 1rem;
-  margin: 0.75rem 0;
-}
-
-/* Tables */
-table { border-collapse: collapse; width: 100%; }
-th, td { padding: 0.5rem; border: 1px solid #ccc; text-align: left; }
-```
-
-This wireframe shows:
-- Each element displays its ALPS ID label (`.Book`, `.title`, `.doAddToCart`)
-- Image positions and sizes shown as X-box placeholders
-- `section`, `article`, `form` separated by dashed borders to reveal block structure
-- No color or font decoration — **what data goes where** is immediately visible
+Ask the user two things about it: is everything here, and is the most important thing first? Layout, sizes and colors wait for level 3 with sample data. Showing them earlier draws the talk to the looks, and a designer who receives a layout can only color it in.
 
 #### Level 3: Production Quality (`level3.css`)
 
@@ -328,6 +336,22 @@ Plain CSS + CSS Custom Properties in an external file. No CDN dependencies, no b
 }
 ```
 
+#### Pages with Their Own CSS
+
+When the project has a designer, a design system, or a CSS framework, do not write `level3.css`. The project keeps its classes and markup, and adds one thing: the ALPS id next to its own classes on the element that shows the item, and the id of the state on the container of the page.
+
+```html
+<main class="LoanIndex container mx-auto">
+  <h2 class="itemName text-lg font-bold">Takoyaki pan</h2>
+```
+
+The ids are enough to count the finished app, whatever the CSS is. Save each page (one file per case, as in the mock) with a `<base>`, so that its CSS loads:
+
+```bash
+{ printf '<!DOCTYPE html><base href="%s">' "$url"; curl -s "$url"; } > built/loan.html
+{output-dir}/mock-check alps.json built/*.html
+```
+
 #### Design Principles
 
 - **Only ALPS semantic classes in HTML** — no presentation classes mixed in
@@ -365,7 +389,7 @@ ALPS descriptor IDs are **always** assigned as HTML element `class` attributes (
 
 ### Sample Data Generation
 
-Generate realistic placeholder data appropriate to the domain:
+Fill the HTML with sample data for level 3, and leave it empty for the wireframe. The JSON API files always have it. Generate realistic placeholder data appropriate to the domain:
 - Infer from `title`, `doc`, and `def` attributes
 - Use schema.org type to determine data format
 - Examples: book titles for bookstores, task names for todo apps
@@ -460,6 +484,7 @@ When this file exists, use its values instead of ALPS `title` for:
 ```text
 mock/
 ├── mock-switch              # CLI: ./mock-switch <1|2|3> to switch fidelity
+├── mock-check               # CLI: ./mock-check <alps.json> <page.html>... counts what the pages show
 ├── profile/
 │   └── alps.json            # ALPS profile (copied when file input; omitted when URL input)
 ├── html/
@@ -469,7 +494,7 @@ mock/
 │   └── ...
 ├── css/
 │   ├── level1.css          # Bare HTML: minimal readability
-│   ├── level2.css          # Wireframe: ALPS ID labels, X-box images, structure visualization
+│   ├── level2.css          # Wireframe: everything with its ALPS id, most important first
 │   └── level3.css          # Production quality: full design
 ├── api/
 │   ├── home.json           # HAL JSON for Home state
@@ -515,7 +540,7 @@ mock/
 </alps>
 ```
 
-### Output: `html/book.html`
+### Output: `html/book.html` (level 3, with sample data)
 
 ```html
 <!DOCTYPE html>
@@ -528,7 +553,7 @@ mock/
 </head>
 <body>
   <header>
-    <h1 class="Book">Book</h1>
+    <h1>Book</h1>
   </header>
   <main>
     <article class="Book">
@@ -542,8 +567,7 @@ mock/
 
       <form method="get" action="shoppingcart.html" class="doAddToCart">
         <input type="hidden" name="id" value="BK-001" class="id">
-        <label for="quantity">Quantity</label>
-        <input type="number" id="quantity" name="quantity" min="1" value="1" class="quantity">
+        <label>Quantity <input type="number" name="quantity" min="1" value="1" class="quantity"></label>
         <button type="submit">Add to Cart</button>
       </form>
     </article>
@@ -551,7 +575,7 @@ mock/
   <nav>
     <h2>Links</h2>
     <ul>
-      <li><a href="catalog.html" class="goToCatalog" title="Navigate to the book catalog list screen. All books are displayed.">Go to Catalog Screen</a></li>
+      <li><a href="catalog.html" class="goToCatalog" title="Navigate to the book catalog list screen. All books are displayed.">Book Catalog</a></li>
     </ul>
   </nav>
   <footer>
