@@ -62,7 +62,7 @@ Start generation only after user approval.
 1. Read the ALPS profile (JSON or XML)
 2. Identify:
    - **Semantic descriptors** — Fields with data (no `type` or `type="semantic"`)
-   - **States** — Descriptors containing nested field references (Taxonomy)
+   - **States** — Descriptors a transition goes to (`rt`), or that contain others and are used by no other descriptor (Taxonomy). A group used inside a state, such as an address or a list row with its links, is not a state
    - **Transitions** — Descriptors with `type` (safe/unsafe/idempotent) and `rt` (Choreography)
 3. Build a state transition map: which states link to which states via which transitions
 
@@ -71,8 +71,9 @@ Start generation only after user approval.
 Generate all HTML pages, CSS files (level1/2/3), and JSON API files according to the mapping rules below.
 
 **ALPS profile link:**
+- Keep a JSON copy at `profile/alps.json` in every case: download a URL, convert XML. The commands below read this copy
 - If the ALPS profile is specified as a URL: use `<link rel="profile" href="{URL}">` as-is
-- If the ALPS profile is specified as a file path: copy to `profile/alps.json` and use `<link rel="profile" href="../profile/alps.json">` (convert XML to JSON if needed)
+- If the ALPS profile is specified as a file path: use `<link rel="profile" href="../profile/alps.json">`
 
 Copy `level2.css`, `mock-switch`, and `mock-check` from the skill directory; do not rewrite them. Then add the ids of the form fields to `level2.css` from the profile:
 
@@ -81,8 +82,8 @@ skill=/path/to/skills/alps-to-mock
 mkdir -p {output-dir}/css
 cp $skill/mock-switch $skill/mock-check {output-dir}/
 cp $skill/level2.css {output-dir}/css/
-jq -r '[.. | objects | select(.id and (.type // "semantic") == "semantic") | .id] | unique[]
-  | "label:has(> [class=\"\(.)\"])::after { content: \"\(.)\"; }"' alps.json >> {output-dir}/css/level2.css
+jq -r '[.. | objects | (select((.type // "semantic") == "semantic") | .id // empty), (.href // empty | select(test("^[^#]+#")) | sub("^[^#]+#"; ""))] | unique[]
+  | "label:has(> [class=\"\(.)\"])::after { content: \"\(.)\"; }"' {output-dir}/profile/alps.json >> {output-dir}/css/level2.css
 ```
 
 Run it again when the profile changes.
@@ -90,14 +91,14 @@ Run it again when the profile changes.
 ### Step 4: Self-Validation
 
 After generation:
-1. Count what the pages show, and fix the pages until the last line is `OK`
+1. Count what the pages show, and fix the pages until the last line starts with `OK`
 2. Verify all inter-page links resolve to existing files
 3. Verify all HTML files are valid (proper `<!DOCTYPE html>`, closed tags, required attributes)
 4. Verify all JSON files are valid JSON
 5. Report the count, and any broken links or issues
 
 ```bash
-{output-dir}/mock-check alps.json {output-dir}/html/*.html
+{output-dir}/mock-check {output-dir}/profile/alps.json {output-dir}/html/*.html
 ```
 
 `mock-check` opens every page in Chrome at a desktop and a phone width and compares each state with the profile. A page with one item missing looks complete, so a screenshot does not replace the count.
@@ -109,9 +110,9 @@ Loan                      18       13        0        5        0
 total                     33       27        0        6        0
 
 hidden: loanId
-shown on another page of the same state:
-  loan.html has no returnedOn doUndoReturn
-  loan-returned.html has no doReturnLoan
+not the same on every page of a state:
+  html/loan.html has no returnedOn doUndoReturn
+  html/loan-returned.html has no doReturnLoan
 OK, if the lists above are intended
 ```
 
@@ -119,15 +120,17 @@ OK, if the lists above are intended
 
 | List | Ask |
 |------|-----|
-| `hidden` | Are these only identifiers? |
+| `hidden` | Are these only identifiers, or parts that a button opens? |
 | `only in a form field` | Is there really no place that shows the value? |
-| `shown on another page of the same state` | Is each absence right for that case (an empty list, a returned loan)? |
+| `not the same on every page of a state` | Is each difference right for that case (an empty list, a returned loan, a menu closed on a phone)? |
+| `not in the form` | Does the form send this identifier another way, such as in its path? |
 
 | Failure | Fix |
 |---------|-----|
-| `MISSING` | Add the element, or remove the descriptor from the state in ALPS. Ask the user which is right |
-| `NOT SHOWN` | The CSS hides the element, or the element breaks a rule in "HTML Rules" |
+| `MISSING` | No page has the element, or it is always empty in the finished look. Add it, or remove the descriptor from the state in ALPS; ask the user which is right. For an identifier that the form sends in its path, give the descriptor `def="https://schema.org/identifier"` |
+| `NOT SHOWN` | The CSS hides the element on every page, or the element breaks a rule in "HTML Rules". If a button opens it, put `aria-controls` with the id of the opened part on the button |
 | `NO PAGE` | Make a page for the state |
+| `NO STATE` | Put the id of the state on the container of the page. Do not pass pages that have no state, such as an error page |
 | `NO CSS` | A stylesheet does not load, so nothing it hides can be seen |
 | `TOO WIDE` | The page scrolls sideways at that width |
 | `MENU` | The menu copies the title of the transition. Use the title of the state it goes to |
@@ -350,8 +353,8 @@ When the project has a designer, a design system, or a CSS framework, do not wri
 The ids are enough to count the finished app, whatever the CSS is. Save each page (one file per case, as in the mock) with a `<base>`, so that its CSS loads:
 
 ```bash
-{ printf '<!DOCTYPE html><base href="%s">' "$url"; curl -s "$url"; } > built/loan.html
-{output-dir}/mock-check alps.json built/*.html
+body=$(curl -fsS "$url") && printf '<!DOCTYPE html><base href="%s">%s' "$url" "$body" > built/loan.html
+{output-dir}/mock-check {output-dir}/profile/alps.json built/*.html
 ```
 
 #### Design Principles
@@ -391,7 +394,7 @@ ALPS descriptor IDs are **always** assigned as HTML element `class` attributes (
 
 ### Sample Data Generation
 
-The JSON API files always have sample data. Fill the HTML with it after the wireframe is approved, before writing `level3.css`; when the user chose level 3 at the start, fill it right away. Generate realistic placeholder data appropriate to the domain:
+The JSON API files always have sample data. Fill the HTML with it after the wireframe is approved, before writing `level3.css`; when the user chose level 1 or 3 at the start, fill it right away. Generate realistic placeholder data appropriate to the domain:
 - Infer from `title`, `doc`, and `def` attributes
 - Use schema.org type to determine data format
 - Examples: book titles for bookstores, task names for todo apps
@@ -488,7 +491,7 @@ mock/
 ├── mock-switch              # CLI: ./mock-switch <1|2|3> to switch fidelity
 ├── mock-check               # CLI: ./mock-check <alps.json> <page.html>... counts what the pages show
 ├── profile/
-│   └── alps.json            # ALPS profile (copied when file input; omitted when URL input)
+│   └── alps.json            # ALPS profile as JSON
 ├── html/
 │   ├── index.html          # Entry point (Home state or first state)
 │   ├── catalog.html        # Example: Catalog state
