@@ -28,7 +28,7 @@ Ask: "What is the path to the ALPS profile?"
 Ask: "Choose the default CSS fidelity level. (All three CSS files are always generated; this selects the initial `<link>`.)"
 
 1. **Bare HTML** — Minimal padding and margins for basic readability
-2. **Wireframe** — Everything the page has with its ALPS id, most important first. No layout, no color
+2. **Wireframe** — What is on the page and in which order, in real words, with ALPS ids. No layout, no color
 3. **Production quality** — Realistic design with fonts, colors, hover states, and responsive layout
 
 **Q3: i18n label overrides**
@@ -239,8 +239,7 @@ This achieves:
 ### HTML Rules
 
 - **Put the most important thing first.** ALPS says what a page has, not what matters most, so the order is a design decision of its own: what the user came to see or do goes on top, rare and destructive actions at the end. It is the reading order on a phone and for a screen reader too. Tell the user the order you chose
-- **Leave content empty until the wireframe is approved** — `<span class="itemName"></span>`, with no space inside. It is drawn as a gray bar with its id. Two rows are enough to show a list. The sample data comes later, into the same HTML; level 2 then shows the data with the ids
-- **Write the words that are already decided** — headings, field labels, buttons, and fixed values such as "Not returned"
+- **Write real words, never placeholder text.** Headings, labels, buttons, the message of an empty list, and one realistic value for each item: `<span class="itemName">Takoyaki pan</span>`, not "Item name" or lorem ipsum. Two rows are enough to show a list. An element you cannot fill stays empty and is drawn as a gray bar: its content is not decided yet, so ask the user
 - **Put each field inside its label** — `<label>Item <input type="text" name="itemName" class="itemName"></label>`
 - **Put the class of a picture on its parent** — `<span class="photo"><img alt=""></span>`
 - **Use `hidden` only for identifiers**
@@ -295,13 +294,15 @@ input, textarea, select { padding: 0.25rem 0.5rem; }
 
 #### Level 2: Wireframe (`level2.css`)
 
-Information design, before visual design begins. Designers call this kind of page a [priority guide](https://alistapart.com/article/priority-guides-a-content-first-alternative-to-wireframes/): what is on the page, in order of importance, without layout. The CSS is the same for every project.
+**Write what is on the page, and in which order, in real words. Do not decide the layout.**
+
+This is information design, before visual design begins. Designers call this kind of page a [priority guide](https://alistapart.com/article/priority-guides-a-content-first-alternative-to-wireframes/). The CSS is the same for every project.
 
 - One column and one text size. The order is the only emphasis
 - Every element shows its ALPS id, form fields and repeated rows included
-- Content that is not known yet is a gray bar. Links, buttons and forms are outlined. Pictures are X-boxes
+- Links, buttons and forms are outlined. Pictures are X-boxes. A gray bar is content that nobody has decided yet
 
-Ask the user two things about it: is everything here, and is the most important thing first? Layout, sizes and colors wait for level 3 with sample data. Showing them earlier draws the talk to the looks, and a designer who receives a layout can only color it in.
+Ask the user about it: is everything here, in order of importance, in the words you use? Layout, sizes and colors wait for level 3 with sample data. Showing them earlier draws the talk to the looks, and a designer who receives a layout can only color it in.
 
 #### Level 3: Production Quality (`level3.css`)
 
@@ -394,7 +395,7 @@ ALPS descriptor IDs are **always** assigned as HTML element `class` attributes (
 
 ### Sample Data Generation
 
-The JSON API files always have sample data. Fill the HTML with it after the wireframe is approved, before writing `level3.css`; when the user chose level 1 or 3 at the start, fill it right away. Generate realistic placeholder data appropriate to the domain:
+The JSON API files always have sample data. The wireframe has one value for each item. After it is approved, and before writing `level3.css`, grow the same HTML into the full sample data: a full page of rows, long names, an empty list. When the user chose level 1 or 3 at the start, do it right away. Generate realistic placeholder data appropriate to the domain:
 - Infer from `title`, `doc`, and `def` attributes
 - Use schema.org type to determine data format
 - Examples: book titles for bookstores, task names for todo apps
