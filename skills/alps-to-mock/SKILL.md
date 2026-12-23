@@ -215,7 +215,9 @@ This achieves:
     <h1>{State title}</h1>
   </header>
   <main>
-    <!-- State content: semantic fields and inline forms (unsafe/idempotent) -->
+    <section class="{state id}">
+      <!-- State content: semantic fields and inline forms (unsafe/idempotent) -->
+    </section>
   </main>
   <nav>
     <h2>Links</h2>
@@ -234,7 +236,7 @@ This achieves:
 ### HTML Rules
 
 - **Put the most important thing first.** ALPS says what a page has, not what matters most, so the order is a design decision of its own: what the user came to see or do goes on top, rare and destructive actions at the end. It is the reading order on a phone and for a screen reader too. Tell the user the order you chose
-- **Leave content empty in the wireframe** — `<span class="itemName"></span>`, with no space inside. It is drawn as a gray bar with its id. Two rows are enough to show a list
+- **Leave content empty until the wireframe is approved** — `<span class="itemName"></span>`, with no space inside. It is drawn as a gray bar with its id. Two rows are enough to show a list. The sample data comes later, into the same HTML; level 2 then shows the data with the ids
 - **Write the words that are already decided** — headings, field labels, buttons, and fixed values such as "Not returned"
 - **Put each field inside its label** — `<label>Item <input type="text" name="itemName" class="itemName"></label>`
 - **Put the class of a picture on its parent** — `<span class="photo"><img alt=""></span>`
@@ -389,7 +391,7 @@ ALPS descriptor IDs are **always** assigned as HTML element `class` attributes (
 
 ### Sample Data Generation
 
-Fill the HTML with sample data for level 3, and leave it empty for the wireframe. The JSON API files always have it. Generate realistic placeholder data appropriate to the domain:
+The JSON API files always have sample data. Fill the HTML with it after the wireframe is approved, before writing `level3.css`; when the user chose level 3 at the start, fill it right away. Generate realistic placeholder data appropriate to the domain:
 - Infer from `title`, `doc`, and `def` attributes
 - Use schema.org type to determine data format
 - Examples: book titles for bookstores, task names for todo apps
