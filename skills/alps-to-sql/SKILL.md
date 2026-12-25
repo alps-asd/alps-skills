@@ -19,7 +19,7 @@ A state is a screen, not a table. `BlogPostList` and `BlogPostDetail` show the s
 - Order the tables so that the file runs from top to bottom.
 - Put a `--` comment above each table that names the states it serves.
 
-ALPS does not state types, uniqueness, or what a delete does to related rows. Infer them from `def`, the names, and the `doc`. Write `ON DELETE CASCADE` only where the profile says that the related rows go too, and otherwise leave the default, which refuses the delete. Tell the user the choices they may want to change.
+ALPS does not state types, uniqueness, or what a delete does to related rows. Infer them from `def`, the names, and the `doc`. Write `ON DELETE CASCADE` only where the profile says that the related rows go too, and otherwise leave the default, which refuses the delete. SQLite checks foreign keys only on connections that run `PRAGMA foreign_keys = ON`, so for SQLite tell the user that the application must do that. Tell the user the choices they may want to change.
 
 Write no `DROP TABLE` unless asked.
 

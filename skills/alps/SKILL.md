@@ -46,6 +46,9 @@ When the request leaves the application open, choose the scope yourself, start f
       {"id": "headline", "title": "Headline", "def": "https://schema.org/headline"},
       {"id": "body", "title": "Body", "def": "https://schema.org/articleBody"},
       {"id": "commentBody", "title": "Comment", "def": "https://schema.org/text"},
+      {"id": "comments", "title": "Comments", "doc": {"value": "All comments on the post, oldest first; empty until someone comments"}, "descriptor": [
+        {"href": "#commentBody"}
+      ]},
 
       {"id": "PostList", "title": "Posts", "descriptor": [
         {"href": "#postId"},
@@ -57,7 +60,7 @@ When the request leaves the application open, choose the scope yourself, start f
         {"href": "#postId"},
         {"href": "#headline"},
         {"href": "#body"},
-        {"href": "#commentBody"},
+        {"href": "#comments"},
         {"href": "#goPostList"},
         {"href": "#doCreateComment"},
         {"href": "#doDeletePost"}

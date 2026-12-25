@@ -17,11 +17,14 @@ if [[ ! -f "$dir/css/level${level}.css" ]]; then
   exit 1
 fi
 
+# Edits go through a temporary file: -i differs between the macOS and the GNU sed
+tmp=$(mktemp) || exit 1
+trap 'rm -f "$tmp"' EXIT
+
 count=0
 for f in "$dir"/html/*.html; do
   [ -f "$f" ] || continue
-  # A suffix right after -i works with both the macOS and the GNU sed
-  sed -i.bak "s|level[0-9]\.css|level${level}.css|g" "$f" && rm "$f.bak"
+  sed "s|level[0-9]\.css|level${level}.css|g" "$f" > "$tmp" && cat "$tmp" > "$f" || exit 1
   count=$((count + 1))
 done
 

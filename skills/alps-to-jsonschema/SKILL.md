@@ -29,10 +29,12 @@ ALPS does not state types or limits. Infer types and formats from `def`, the nam
 ## Validating
 
 ```bash
+failed=0
 for f in schemas/*/*.json; do
   refs=(); for r in schemas/*/*.json; do [ "$r" = "$f" ] || refs+=(-r "$r"); done
-  npx -y -p ajv-cli -p ajv-formats ajv compile --spec=draft2020 -c ajv-formats -s "$f" "${refs[@]}"
+  npx -y -p ajv-cli -p ajv-formats ajv compile --spec=draft2020 -c ajv-formats -s "$f" "${refs[@]}" || failed=1
 done
+[ "$failed" = 0 ]
 ```
 
 `-r` loads the other files, which a `$ref` may point to. The schemas are finished when they all compile.
