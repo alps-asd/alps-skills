@@ -28,4 +28,8 @@ for f in "$dir"/html/*.html; do
   count=$((count + 1))
 done
 
+if [ "$count" = 0 ]; then
+  echo "No pages in $dir/html"
+  exit 1
+fi
 echo "Switched ${count} files to level${level}.css"

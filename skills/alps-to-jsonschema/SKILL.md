@@ -19,6 +19,7 @@ schemas/
 - A `do` transition becomes `{Verb}{Object}Request.json`. A `go` transition with parameters becomes `{State}Query.json`.
 - `$id` is the file path under `schemas/`, such as `response/BlogPost.json`, and a `$ref` is relative to it.
 - Schemas hold the data. Leave out the transitions of a state.
+- A row in a list keeps the id that the profile gives it, or is `BlogPostListItem` if it has none.
 - A state inside a state is a `$ref`, not a copy. Move a schema to `definitions/` only when several files share it.
 - `title` and `doc` become `title` and `description`.
 - Requests set `additionalProperties: false`. Responses do not, so that the server can add fields.

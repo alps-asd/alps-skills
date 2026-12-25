@@ -90,7 +90,7 @@ When the request leaves the application open, choose the scope yourself, start f
 
 A profile is finished when `asd --validate <file>` exits with 0. If `asd` is not installed, `npx @alps-asd/app-state-diagram` runs the same command.
 
-The output is text, one issue per line with its code and location. `E` codes are errors and must be fixed. `W` and `S` codes are advice: follow it, or say why not. Each issue links to its explanation at https://app-state-diagram.com/docs/issues.
+The output is text: each issue with its code, its location, and a link to the explanation. `E` codes are errors and must be fixed. `W` and `S` codes are advice: follow it, or say why not.
 
 The validator does not find unreachable states or transitions that no state offers, so check those yourself. `asd <file> -f mermaid -e` prints the graph; a transition that no state offers is missing from it.
 

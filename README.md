@@ -98,7 +98,7 @@ Convert ALPS profiles to OpenAPI 3.1 specifications.
 Convert ALPS profiles to GraphQL schema.
 
 **Features:**
-- Types from ALPS states
+- Types from the entities that the states show
 - Queries from safe transitions
 - Mutations from unsafe/idempotent transitions
 - Input types from transition parameters
@@ -117,15 +117,27 @@ Convert ALPS profiles to JSON Schema.
 Convert ALPS profiles to SQL DDL.
 
 **Features:**
-- CREATE TABLE from ALPS states
+- Tables from the entities behind the states
 - Column types from semantic descriptors
-- Foreign keys from state relationships
+- Foreign keys from the relationships between entities
 - Index suggestions
 
 **Supported Dialects:**
 - PostgreSQL (default)
 - MySQL/MariaDB
 - SQLite
+
+### alps-to-mock
+
+Generate a website mock from an ALPS profile.
+
+**Features:**
+- HTML pages, starting from a wireframe, and HAL JSON files
+- `mock-switch` changes the fidelity: bare HTML, wireframe, production quality
+- `mock-check` compares each page with the profile
+
+**Requirements:**
+- `jq` and Chrome for `mock-check`
 
 ## Conversion Rules
 
