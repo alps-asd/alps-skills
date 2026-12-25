@@ -3,20 +3,25 @@
 # Usage: ./mock-switch <1|2|3> [mock-dir]
 
 level=$1
-dir=${2:-.}
+dir=${2:-$(dirname "$0")}
 
 if [[ ! "$level" =~ ^[123]$ ]]; then
   echo "Usage: ./mock-switch <1|2|3> [mock-dir]"
-  echo "  1 — 素のHTML"
-  echo "  2 — ワイヤーフレーム"
-  echo "  3 — プロダクション品質"
+  echo "  1 — Bare HTML"
+  echo "  2 — Wireframe"
+  echo "  3 — Production quality"
+  exit 1
+fi
+if [[ ! -f "$dir/css/level${level}.css" ]]; then
+  echo "No such file: $dir/css/level${level}.css"
   exit 1
 fi
 
 count=0
 for f in "$dir"/html/*.html; do
   [ -f "$f" ] || continue
-  sed -i '' "s|level[0-9]\.css|level${level}.css|g" "$f"
+  # A suffix right after -i works with both the macOS and the GNU sed
+  sed -i.bak "s|level[0-9]\.css|level${level}.css|g" "$f" && rm "$f.bak"
   count=$((count + 1))
 done
 

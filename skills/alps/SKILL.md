@@ -5,338 +5,98 @@ description: Create, validate, and improve ALPS profiles. Generate from natural 
 
 # ALPS Profile Assistant
 
-Generate, validate, and improve ALPS profiles for RESTful API design.
+Write, validate, and improve ALPS profiles. The goal is a profile that someone who has never seen the app can read and understand.
 
-## Ideal ALPS Profile
+## What a Good Profile Is
 
-**Goal: An ALPS that someone unfamiliar with the app can read and understand.**
+- **States are what the user sees** (`ProductList`, `Cart`). **Transitions are what the user does** (`goProductDetail`, `doAddToCart`).
+- It describes meaning, not implementation: no HTTP methods, URLs, or table names. `unsafe` and `idempotent` say what an operation is like, not which HTTP method it uses.
+- `title` says what a thing is. `doc` says what the title cannot: behavior, side effects, when a transition is available. A `doc` that repeats the title is noise.
+- Every state can be reached, and every transition is offered by some state. An unreachable state or an unused transition is usually a design mistake, not a detail to tidy up.
+- It is as small as the application allows. A mechanical CRUD listing of every entity is not a design.
 
-### What Makes a Good ALPS
+When the request leaves the application open, choose the scope yourself, start from the main user journey, and say what you assumed.
 
-1. **States = What the user sees**
-   - `ProductList` - viewing a list of products
-   - `ProductDetail` - viewing one product
-   - `Cart` - viewing cart contents
+## Conventions
 
-2. **Transitions = What the user does**
-   - `goProductDetail` - select a product
-   - `doAddToCart` - add to cart
+| Kind | Form | Example |
+|------|------|---------|
+| Semantic field | camelCase | `productName` |
+| State | PascalCase | `ProductDetail` |
+| Safe transition | `go` + the target state | `goProductDetail`, not `goNext` or `goBack` |
+| Unsafe / idempotent transition | `do` + verb + object | `doAddToCart`, `doRemoveFromCart` |
 
-3. **Self-documenting**
-   - `title` explains the purpose
-   - `doc` describes behavior and side effects
-   - No need to read code to understand
+- Use JSON unless asked for XML. Order the descriptors as fields, states, transitions.
+- Put a descriptor without children on one line.
+- Define every field and transition once at the top level, and reference it with `{"href": "#id"}`. `asd` leaves a transition defined inside a state out of the diagram.
+- A transition lists the data it needs as child descriptors.
+- Link a field to schema.org with `def` when a term really matches. The converter skills infer types from it.
+- `tag` is one space-separated string: `"tag": "cart flow-purchase"`. Use a feature name, and `flow-*` for a user journey, when the profile is large enough that a reader will want to filter it.
 
-4. **No unreachable states**
-   - Every state has an entry point
-   - Orphan states indicate design mistakes
+## Example
 
-5. **Necessary and sufficient**
-   - No over-abstraction
-   - Describes semantics, not implementation
-   - No HTTP methods or URLs
-
-### What to Avoid
-
-- Mechanical CRUD listings without meaning
-- Implementation details leaking in
-- States without transitions (can't draw a diagram)
-- Excessive documentation nobody reads
-
-## How to Use
-
-This skill responds to natural language requests:
-
-### Generate ALPS from Description (nl2alps)
-- "Create an ALPS profile for a blog application"
-- "Generate ALPS for an e-commerce cart system"
-- "Design an ALPS profile for user authentication"
-
-### Validate Existing Profile
-- "Validate this ALPS profile" (with file path or content)
-- "Check my ALPS file for issues"
-- "Review the ALPS profile at docs/api.json"
-
-### Get Improvement Suggestions
-- "Improve this ALPS profile"
-- "Suggest enhancements for my ALPS"
-- "How can I make this ALPS better?"
-
-**When improving an existing ALPS profile, ALWAYS follow this workflow:**
-
-1. **Read handover.json if exists** - Check previous session's progress and advice (per ADR 0006)
-2. **Identify gaps** - Explore website/documentation to find missing features
-3. **Make improvements** - Add missing descriptors, enhance documentation, fix issues
-4. **MANDATORY: Validate ALPS** - Run `asd --validate <file>` to ensure no errors
-5. **MANDATORY: Generate HTML** - Run `asd <file> -o <file>.html` for visual review
-6. **Update handover.json** - Record what was done and advice for next AI
-7. **MANDATORY: Validate handover.json** - Verify JSON syntax after updating:
-   ```bash
-   node -e "JSON.parse(require('fs').readFileSync('handover.json', 'utf8')); console.log('✓ Valid JSON')"
-   ```
-8. **Report completion** - Provide before/after statistics and coverage estimation
-
-**CRITICAL**: Steps 4-7 are MANDATORY for every improvement session. Never skip validation of both ALPS profile and handover.json.
-
-## ALPS Structure Reference
-
-### Three Layers of ALPS
-
-1. **Ontology** - Semantic descriptors (data elements)
-   - Atomic data fields with `type="semantic"` (default)
-   - Should have `id`, `title`, and optionally `doc` and `def` (schema.org link)
-
-2. **Taxonomy** - State descriptors (screens/pages)
-   - Composite descriptors containing semantic fields and transitions
-   - Represents application states (e.g., HomePage, ProductDetail, Cart)
-
-3. **Choreography** - Transition descriptors (actions)
-   - `type="safe"` - Read operations (GET)
-   - `type="unsafe"` - Create operations (POST) - not idempotent
-   - `type="idempotent"` - Update/Delete operations (PUT/DELETE)
-   - Must have `rt` (return type) pointing to target state
-
-### Naming Conventions
-
-| Type | Prefix | Example |
-|------|--------|---------|
-| Safe transition | `go` | `goHome`, `goProductList`, `goProductDetail` |
-| Unsafe transition | `do` | `doCreateUser`, `doAddToCart`, `doLogin` |
-| Idempotent transition | `do` | `doUpdateUser`, `doDeleteItem`, `doRemoveFromCart` |
-| State/Page | PascalCase | `HomePage`, `ProductDetail`, `ShoppingCart` |
-| Semantic field | camelCase | `userId`, `productName`, `createdAt` |
-
-**IMPORTANT: Safe transition naming rules:**
-- Safe transitions MUST include the destination state name
-- Good: `goProductList`, `goProductDetail`, `goCart`
-- Bad: `goNext`, `goBack`, `goSearch` (ambiguous, no destination state)
-
-### Descriptor Rules
-
-- A descriptor MUST have exactly one of `id` or `href` (not both)
-- `id` values must be unique within the document
-- `href` must reference an existing `id` with `#` prefix (e.g., `{"href": "#userId"}`)
-
-### Determining idempotent: PUT vs DELETE
-
-Context clues for AI inference:
-
-**PUT (Update) indicators:**
-- `update`, `edit`, `modify`, `change`, `set`, `replace`
-- Example: `doUpdateProfile`, `doEditComment`, `doSetQuantity`
-
-**DELETE indicators:**
-- `delete`, `remove`, `cancel`, `clear`, `destroy`
-- Example: `doDeleteUser`, `doRemoveFromCart`, `doCancelOrder`
-
-## Generation Guidelines
-
-### When Creating ALPS from Natural Language
-
-1. **Identify Entities** (Ontology)
-   - Extract nouns: user, product, order, cart, etc.
-   - Define atomic fields for each entity
-
-2. **Identify States** (Taxonomy)
-   - Map user journey: login -> home -> browse -> cart -> checkout
-   - Each state contains relevant fields and available transitions
-
-3. **Identify Transitions** (Choreography)
-   - Safe: navigation, viewing, searching
-   - Unsafe: creating new resources
-   - Idempotent: updating or deleting resources
-
-4. **Add Documentation**
-   - Every descriptor should have a meaningful `title`
-   - Complex descriptors should have `doc` explaining behavior
-   - Link to schema.org definitions where applicable (`def`)
-
-5. **Add Tags for Organization**
-   - **Functional area tags**: Group by feature domain (e.g., `search`, `product`, `cart`, `checkout`, `order`, `account`, `review`)
-   - **Flow tags**: Group by user journey with `flow-` prefix (e.g., `flow-purchase`, `flow-register`, `flow-return`)
-   - States and transitions should have both types where applicable
-   - Example: A cart-related transition might have `"tag": ["cart", "flow-purchase"]`
-
-6. **Add Semantic Descriptors to Transitions**
-   - Every transition (go/do) should specify its required input parameters as nested descriptors
-   - These define what data is needed to perform the action
-   - Example:
-     ```json
-     {"id": "goProductDetail", "type": "safe", "rt": "#ProductDetail", "tag": ["product"], "descriptor": [
-       {"href": "#productId"}
-     ]},
-     {"id": "doAddToCart", "type": "unsafe", "rt": "#Cart", "tag": ["cart", "flow-purchase"], "descriptor": [
-       {"href": "#productId"},
-       {"href": "#quantity"},
-       {"href": "#selectedVariant"}
-     ]}
-     ```
-
-7. **MANDATORY: Validate After Generation**
-   - After generating ALPS JSON, save it to a temporary file
-   - Run `asd --validate <file>` to validate (outputs JSON per validation-result.json schema)
-   - Parse the JSON result and report issues to the user
-   - If errors exist, fix them before presenting the final output
-
-### JSON Formatting
-
-- Descriptors without nested `descriptor` should be on a single line
-- Descriptors with nested `descriptor` may use multiple lines with indentation
-
-### Output Format
-
-Generate JSON format by default. Use XML only if explicitly requested.
-
-```json
-{
-  "$schema": "https://alps-io.github.io/schemas/alps.json",
-  "alps": {
-    "title": "Application Title",
-    "doc": {"value": "Description of the application"},
-    "descriptor": [
-      // Ontology: semantic fields
-      {"id": "fieldName", "title": "Human Title", "doc": {"value": "Description"}},
-
-      // Taxonomy: states
-      {"id": "StateName", "title": "State Title", "descriptor": [
-        {"href": "#fieldName"},
-        {"href": "#transitionName"}
-      ]},
-
-      // Choreography: transitions
-      {"id": "goTargetState", "type": "safe", "rt": "#TargetState", "title": "Navigate to State"},
-      {"id": "doAction", "type": "unsafe", "rt": "#ResultState", "title": "Perform Action",
-        "descriptor": [{"href": "#requiredField"}]}
-    ]
-  }
-}
-```
-
-## Validation
-
-Use `asd --validate <file>` to validate ALPS profiles. Output conforms to:
-https://alps-asd.github.io/app-state-diagram/schemas/validation-result.json
-
-### Error Codes (E)
-- E001: Missing id or href
-- E002: Missing rt on transition
-- E003: Invalid type
-- E004: Broken reference
-- E005: Duplicate id
-- E006: Invalid href
-- E007: Invalid rt format
-
-### Warning Codes (W)
-- W001: Missing title
-- W002: Safe transition naming (should start with 'go')
-- W003: Unsafe/idempotent naming (should start with 'do')
-- W004: Orphan descriptor
-
-### Suggestion Codes (S)
-- S001: Missing doc on transition
-- S002: Missing ALPS title
-- S003: Missing ALPS doc
-
-## Example: Blog Application
-
-Input: "Create an ALPS for a simple blog with posts and comments"
-
-Output:
 ```json
 {
   "$schema": "https://alps-io.github.io/schemas/alps.json",
   "alps": {
     "title": "Simple Blog",
-    "doc": {"value": "ALPS profile for a blog application with posts and comments"},
+    "doc": {"value": "A blog where anyone can read posts and comment on them"},
     "descriptor": [
       {"id": "postId", "title": "Post ID", "def": "https://schema.org/identifier"},
-      {"id": "title", "title": "Post Title", "def": "https://schema.org/headline"},
-      {"id": "body", "title": "Post Body", "def": "https://schema.org/articleBody"},
-      {"id": "authorName", "title": "Author Name", "def": "https://schema.org/author"},
-      {"id": "createdAt", "title": "Created Date", "def": "https://schema.org/dateCreated"},
-      {"id": "commentId", "title": "Comment ID"},
-      {"id": "commentBody", "title": "Comment Text"},
+      {"id": "headline", "title": "Headline", "def": "https://schema.org/headline"},
+      {"id": "body", "title": "Body", "def": "https://schema.org/articleBody"},
+      {"id": "commentBody", "title": "Comment", "def": "https://schema.org/text"},
 
-      {"id": "Home", "title": "Home Page", "descriptor": [
-        {"href": "#goPostList"}
-      ]},
-      {"id": "PostList", "title": "Post List", "descriptor": [
+      {"id": "PostList", "title": "Posts", "descriptor": [
         {"href": "#postId"},
-        {"href": "#title"},
-        {"href": "#authorName"},
+        {"href": "#headline"},
         {"href": "#goPostDetail"},
-        {"href": "#goHome"}
+        {"href": "#doCreatePost"}
       ]},
-      {"id": "PostDetail", "title": "Post Detail", "descriptor": [
+      {"id": "PostDetail", "title": "Post", "descriptor": [
         {"href": "#postId"},
-        {"href": "#title"},
+        {"href": "#headline"},
         {"href": "#body"},
-        {"href": "#authorName"},
-        {"href": "#createdAt"},
-        {"href": "#Comment"},
-        {"href": "#goPostList"},
-        {"href": "#doCreateComment"}
-      ]},
-      {"id": "Comment", "title": "Comment", "descriptor": [
-        {"href": "#commentId"},
         {"href": "#commentBody"},
-        {"href": "#authorName"},
-        {"href": "#createdAt"},
-        {"href": "#doDeleteComment"}
+        {"href": "#goPostList"},
+        {"href": "#doCreateComment"},
+        {"href": "#doDeletePost"}
       ]},
 
-      {"id": "goHome", "type": "safe", "rt": "#Home", "title": "Go to Home"},
-      {"id": "goPostList", "type": "safe", "rt": "#PostList", "title": "View Post List"},
-      {"id": "goPostDetail", "type": "safe", "rt": "#PostDetail", "title": "View Post Detail",
-        "descriptor": [{"href": "#postId"}]},
-      {"id": "doCreatePost", "type": "unsafe", "rt": "#PostDetail", "title": "Create Post",
-        "descriptor": [{"href": "#title"}, {"href": "#body"}]},
-      {"id": "doUpdatePost", "type": "idempotent", "rt": "#PostDetail", "title": "Update Post",
-        "descriptor": [{"href": "#postId"}, {"href": "#title"}, {"href": "#body"}]},
-      {"id": "doDeletePost", "type": "idempotent", "rt": "#PostList", "title": "Delete Post",
-        "descriptor": [{"href": "#postId"}]},
-      {"id": "doCreateComment", "type": "unsafe", "rt": "#PostDetail", "title": "Add Comment",
-        "descriptor": [{"href": "#postId"}, {"href": "#commentBody"}]},
-      {"id": "doDeleteComment", "type": "idempotent", "rt": "#PostDetail", "title": "Delete Comment",
-        "descriptor": [{"href": "#commentId"}]}
+      {"id": "goPostList", "type": "safe", "rt": "#PostList", "title": "See all posts", "doc": {"value": "Newest first"}},
+      {"id": "goPostDetail", "type": "safe", "rt": "#PostDetail", "title": "Read a post", "doc": {"value": "Shows the post with its comments"}, "descriptor": [
+        {"href": "#postId"}
+      ]},
+      {"id": "doCreatePost", "type": "unsafe", "rt": "#PostDetail", "title": "Write a post", "doc": {"value": "Published immediately; there is no draft"}, "descriptor": [
+        {"href": "#headline"},
+        {"href": "#body"}
+      ]},
+      {"id": "doCreateComment", "type": "unsafe", "rt": "#PostDetail", "title": "Comment on a post", "doc": {"value": "Open to readers who are not logged in"}, "descriptor": [
+        {"href": "#postId"},
+        {"href": "#commentBody"}
+      ]},
+      {"id": "doDeletePost", "type": "idempotent", "rt": "#PostList", "title": "Delete a post", "doc": {"value": "Deletes its comments too"}, "descriptor": [
+        {"href": "#postId"}
+      ]}
     ]
   }
 }
 ```
 
-## Integration with app-state-diagram
+## Validating
 
-Generated ALPS profiles can be visualized using app-state-diagram:
+A profile is finished when `asd --validate <file>` exits with 0. If `asd` is not installed, `npx @alps-asd/app-state-diagram` runs the same command.
 
-```bash
-# Generate HTML documentation (default)
-asd profile.json
+The output is text, one issue per line with its code and location. `E` codes are errors and must be fixed. `W` and `S` codes are advice: follow it, or say why not. Each issue links to its explanation at https://app-state-diagram.com/docs/issues.
 
-# Generate SVG state diagram
-asd profile.json -f svg
+The validator does not find unreachable states or transitions that no state offers, so check those yourself. `asd <file> -f mermaid -e` prints the graph; a transition that no state offers is missing from it.
 
-# Generate Mermaid classDiagram
-asd profile.json -f mermaid
+`asd <file>` writes the HTML documentation next to the profile. `asd --help` lists the other formats and options.
 
-# Generate DOT format
-asd profile.json -f dot
+## Improving an Existing Profile
 
-# Generate with watch mode
-asd --watch profile.json
-```
+Look at what the profile is meant to describe (the site, the code, the documentation), not only at the profile. Gaps between them are worth more than polish.
 
-## Tips for Better ALPS
+Changing an `id` breaks whatever refers to it, including code and other profiles, so propose a rename instead of just doing it.
 
-1. **Start with user journeys** - Map the happy path first, then add alternatives
-2. **Be consistent** - Use the same naming pattern throughout
-3. **Document transitions** - Explain what each action does and when it's available
-4. **Use schema.org** - Link to standard definitions for interoperability
-5. **Think about errors** - Add error states and recovery transitions
-6. **Consider pagination** - List states should support pagination
-7. **Tag descriptors** - Use `tag` attribute to group related descriptors
-
-## References
-
-- ALPS Specification: http://alps.io/spec/
-- Schema.org: https://schema.org/
-- app-state-diagram: https://github.com/alps-asd/app-state-diagram
+If the project keeps a `handover.json`, read it first, and leave the next session what it needs to know. Finish by saying what changed and what is still missing.

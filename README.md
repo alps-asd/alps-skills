@@ -26,6 +26,7 @@ API Spec           Data Layer        Validation
 | alps-to-graphql | Convert ALPS profiles to GraphQL schema |
 | alps-to-jsonschema | Convert ALPS profiles to JSON Schema |
 | alps-to-sql | Convert ALPS profiles to SQL DDL |
+| alps-to-mock | Generate a website mock (HTML pages and HAL JSON) from an ALPS profile |
 
 ## Installation
 
